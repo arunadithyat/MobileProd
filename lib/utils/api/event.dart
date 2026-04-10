@@ -416,9 +416,9 @@ final pingResult = await Check.pingpong();
     double lat,
     double lng,
     String address,
-    String working_hrs,
+    String workingHrs,
     String distance,
-    String last_lat_lng,
+    String lastLatLng,
     String locationLogs,
     BuildContext context
   ) async {
@@ -441,9 +441,9 @@ final pingResult = await Check.pingpong();
         'lat': lat.toString(),
         'lng': lng.toString(),
         'address': address,
-        'working_hrs': working_hrs,
+        'working_hrs': workingHrs,
         'distance': distance,
-        'last_lat_lng': last_lat_lng,
+        'last_lat_lng': lastLatLng,
         "location_logs": locationLogs,
       },
       headers: {'Authorization': token ?? ''},
@@ -715,7 +715,7 @@ final pingResult = await Check.pingpong();
     }
   }
 
-  static Future<void> sendOtp(event_id, BuildContext context) async {
+  static Future<void> sendOtp(eventId, BuildContext context) async {
 
   final pingResult = await Check.pingpong();  
   if (pingResult == false) {
@@ -727,7 +727,7 @@ final pingResult = await Check.pingpong();
   final token = prefs.getString('token');
 
   final response = await http.get(
-    Uri.parse('$URL.send_otp?event_id=$event_id'),
+    Uri.parse('$URL.send_otp?event_id=$eventId'),
     headers: {
       'Authorization': token!,
     },

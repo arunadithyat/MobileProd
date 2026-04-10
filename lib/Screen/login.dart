@@ -30,13 +30,15 @@ class _LoginState extends State<Login> {
   try {
         var connectivity = await Connectivity().checkConnectivity();
 
+    if (!mounted) return;
+
     bool noInternet = false;
 
     if (connectivity == ConnectivityResult.none) {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
 
@@ -53,7 +55,9 @@ class _LoginState extends State<Login> {
     if (pingResult == false) {
       Warning.show(context, 'ERP Site is not in working condition! Please try again later.', 'Error');
     } else {
+      if (!mounted) return;
       _emailFocusNode.addListener(() {
+        if (!mounted) return;
         setState(() {});
       });
     }
@@ -64,12 +68,14 @@ class _LoginState extends State<Login> {
 
   @override
   void dispose() {
+    _emailFocusNode.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   login() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });

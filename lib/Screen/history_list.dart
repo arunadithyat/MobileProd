@@ -3,7 +3,6 @@ import 'package:homegenie/Screen/login.dart';
 import 'package:intl/intl.dart';
 import '../utils/api/event.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:homegenie/utils/widget/warning.dart';
 import 'package:homegenie/utils/api/check_in_out.dart';
 import 'package:homegenie/Screen/history_overview.dart';
@@ -45,7 +44,7 @@ class _HistoryListState extends State<HistoryList> {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
 

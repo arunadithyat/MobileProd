@@ -25,7 +25,7 @@ class _HistoryOverviewState extends State<HistoryOverview> {
   Map<String, dynamic> eventData = {};
 
   bool _isLoading = false;
-  bool _isActionInProgress = false;
+  final bool _isActionInProgress = false;
 
   late SharedPreferences prefs;
 
@@ -45,7 +45,7 @@ class _HistoryOverviewState extends State<HistoryOverview> {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
 
@@ -515,7 +515,7 @@ String _formatTime(String? dateTime) {
                                                   Text("Check Out"),
                                                 ],
                                               ),
-                                              Container(
+                                              SizedBox(
                                                 width: 90,
                                                 child: Column(
                                                   children: [

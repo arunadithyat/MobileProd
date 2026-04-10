@@ -264,15 +264,15 @@ class Action_Bottom {
                       final SharedPreferences prefs =
                           await SharedPreferences.getInstance();
 
-                      Map<String, dynamic> office_details =
+                      Map<String, dynamic> officeDetails =
                           await Event.Head_office_details(option, context);
 
-                      double _geofenceRadius =
-                          office_details['allowd_distance_meters'];
+                      double geofenceRadius =
+                          officeDetails['allowd_distance_meters'];
 
-                      maps.LatLng _geofenceCenter = maps.LatLng(
-                        double.parse(office_details['latitude']),
-                        double.parse(office_details['longitude']),
+                      maps.LatLng geofenceCenter = maps.LatLng(
+                        double.parse(officeDetails['latitude']),
+                        double.parse(officeDetails['longitude']),
                       );
 
                       bool hasPermission = await _handleLocationPermission(
@@ -280,121 +280,119 @@ class Action_Bottom {
                       );
                       if (!hasPermission) return;
 
-                      Position? _position;
-                      _position = await Geolocator.getCurrentPosition(
+                      Position? position;
+                      position = await Geolocator.getCurrentPosition(
                         desiredAccuracy: LocationAccuracy.high,
                       );
-                      if (_position != null) {
-                        double distance = Geolocator.distanceBetween(
-                          _position!.latitude,
-                          _position!.longitude,
-                          _geofenceCenter.latitude,
-                          _geofenceCenter.longitude,
-                        );
+                      double distance = Geolocator.distanceBetween(
+                        position.latitude,
+                        position.longitude,
+                        geofenceCenter.latitude,
+                        geofenceCenter.longitude,
+                      );
 
-                        if (distance <= _geofenceRadius) {
-                          final email = prefs.getString('email');
-                          final address =
-                              await LocationHelper.getAddressFromCoordinates(
-                                _position.latitude,
-                                _position.longitude,
-                              );
-
-                          final lastCheckoutAddress =
-                              prefs.getString('last_checkout_address') ?? '';
-
-                          var response;
-                          onApiStart?.call();
-                          if (isCheckedIn) {
-                            // LocationTrackerService.stopTracking();
-                            // onTrackingStopped?.call();
-
-                            double returnDistance =
-                                LocationTrackerService.calculateTotalDistance();
-                            String formattedDistanceWithUnit;
-
-                            if (returnDistance >= 1000) {
-                              double km = returnDistance / 1000;
-                              formattedDistanceWithUnit =
-                                  '${km.toStringAsFixed(2)} km';
-                            } else {
-                              formattedDistanceWithUnit =
-                                  '${returnDistance.toStringAsFixed(2)} m';
-                            }
-                            List<LatLng> path =
-                                LocationTrackerService.getTrackedPoints();
-                            List<Map<String, dynamic>> locationLogs =
-                                path
-                                    .map(
-                                      (latLng) => {
-                                        'latitude': latLng.latitude,
-                                        'longitude': latLng.longitude,
-                                      },
-                                    )
-                                    .toList();
-                            response = await Check.checkout(
-                              email,
-                              _position.latitude,
-                              _position.longitude,
-                              address,
-                              lastCheckoutAddress.isNotEmpty
-                                  ? lastCheckoutAddress
-                                  : "",
-                              formattedDistanceWithUnit,
-                              option,
-                              locationLogs,
+                      if (distance <= geofenceRadius) {
+                        final email = prefs.getString('email');
+                        final address =
+                            await LocationHelper.getAddressFromCoordinates(
+                              position.latitude,
+                              position.longitude,
                             );
+
+                        final lastCheckoutAddress =
+                            prefs.getString('last_checkout_address') ?? '';
+
+                        var response;
+                        onApiStart?.call();
+                        if (isCheckedIn) {
+                          // LocationTrackerService.stopTracking();
+                          // onTrackingStopped?.call();
+
+                          double returnDistance =
+                              LocationTrackerService.calculateTotalDistance();
+                          String formattedDistanceWithUnit;
+
+                          if (returnDistance >= 1000) {
+                            double km = returnDistance / 1000;
+                            formattedDistanceWithUnit =
+                                '${km.toStringAsFixed(2)} km';
                           } else {
-                            response = await Check.checkin(
-                              email,
-                              _position.latitude,
-                              _position.longitude,
-                              address,
-                              option,
-                            );
+                            formattedDistanceWithUnit =
+                                '${returnDistance.toStringAsFixed(2)} m';
                           }
-                          onApiEnd?.call();
+                          List<LatLng> path =
+                              LocationTrackerService.getTrackedPoints();
+                          List<Map<String, dynamic>> locationLogs =
+                              path
+                                  .map(
+                                    (latLng) => {
+                                      'latitude': latLng.latitude,
+                                      'longitude': latLng.longitude,
+                                    },
+                                  )
+                                  .toList();
+                          response = await Check.checkout(
+                            email,
+                            position.latitude,
+                            position.longitude,
+                            address,
+                            lastCheckoutAddress.isNotEmpty
+                                ? lastCheckoutAddress
+                                : "",
+                            formattedDistanceWithUnit,
+                            option,
+                            locationLogs,
+                          );
+                        } else {
+                          response = await Check.checkin(
+                            email,
+                            position.latitude,
+                            position.longitude,
+                            address,
+                            option,
+                          );
+                        }
+                        onApiEnd?.call();
 
-                          if (response?['status'] == "Success") {
-                            Warning.show(
-                              context,
-                              response['message'],
-                              'Success',
-                            );
-                            // if (!isCheckedIn) {
-                            //   LocationTrackerService.startTracking(
-                            //     start: LatLng(
-                            //       _position.latitude,
-                            //       _position.longitude,
-                            //     ),
-                            //   );
-                            //   onTrackingStarted?.call();
-                            // }
-                            await prefs.setString('last_checkout_address', '');
-                            await prefs.setBool('with_event', false);
+                        if (response?['status'] == "Success") {
+                          Warning.show(
+                            context,
+                            response['message'],
+                            'Success',
+                          );
+                          // if (!isCheckedIn) {
+                          //   LocationTrackerService.startTracking(
+                          //     start: LatLng(
+                          //       _position.latitude,
+                          //       _position.longitude,
+                          //     ),
+                          //   );
+                          //   onTrackingStarted?.call();
+                          // }
+                          await prefs.setString('last_checkout_address', '');
+                          await prefs.setBool('with_event', false);
 
-                            await prefs.setString(
-                              'last_lat_lng',
-                              '${_position.latitude},${_position.longitude}',
-                            );
-                          } else {
-                            Warning.show(
-                              context,
-                              response['message'],
-                              'Warning',
-                            );
-                          }
-
-                          // setState(() => _checkedIn = !_checkedIn);
+                          await prefs.setString(
+                            'last_lat_lng',
+                            '${position.latitude},${position.longitude}',
+                          );
                         } else {
                           Warning.show(
                             context,
-                            'You are outside the geofence!',
-                            'Error',
+                            response['message'],
+                            'Warning',
                           );
                         }
+
+                        // setState(() => _checkedIn = !_checkedIn);
+                      } else {
+                        Warning.show(
+                          context,
+                          'You are outside the geofence!',
+                          'Error',
+                        );
                       }
-                    } catch (e) {
+                                        } catch (e) {
                       Warning.show(context, 'Error: ${e.toString()}', 'Error');
                     }
                   },

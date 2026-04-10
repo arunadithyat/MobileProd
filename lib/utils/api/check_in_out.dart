@@ -109,11 +109,11 @@ static Future<Map<String, dynamic>> getStatus(String email) async {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
 
       token = prefs.getString('token');
-      final with_event = await prefs.getBool('with_event');
-      final last_lat_lng = await prefs.getString('last_lat_lng');
+      final withEvent = prefs.getBool('with_event');
+      final lastLatLng = prefs.getString('last_lat_lng');
 
       var response = await http.get(
-        Uri.parse('$methodapiUrl.checkout?user=$id&lat=$lat&lng=$lng&address=${Uri.encodeComponent(address)}&lastCheckoutAddress=$lastCheckoutAddress&distance=$distance&office_type=$type&"location_logs": locationLogs&with_event=$with_event&last_lat_lng=$last_lat_lng'),
+        Uri.parse('$methodapiUrl.checkout?user=$id&lat=$lat&lng=$lng&address=${Uri.encodeComponent(address)}&lastCheckoutAddress=$lastCheckoutAddress&distance=$distance&office_type=$type&"location_logs": locationLogs&with_event=$withEvent&last_lat_lng=$lastLatLng'),
         headers: {
           "Authorization": token ?? "",
         },

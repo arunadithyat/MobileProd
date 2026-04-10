@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:geolocator/geolocator.dart';
 
 import 'Screen/splash.dart';
 import 'package:flutter/material.dart';
@@ -10,14 +9,13 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.blueAccent
   ));
 
   await dotenv.load(fileName: ".env");
-
-  WidgetsFlutterBinding.ensureInitialized();
 
   runApp(const OverlaySupport.global(child: Myapp()));
 }

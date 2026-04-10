@@ -30,7 +30,7 @@ class _SplashState extends State<Splash> {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
 
@@ -74,6 +74,7 @@ class _SplashState extends State<Splash> {
     }
   }
 
+  @override
   Widget build(BuildContext context) {
     double width = MediaQuery.of(context).size.width;
     double height = MediaQuery.of(context).size.height;

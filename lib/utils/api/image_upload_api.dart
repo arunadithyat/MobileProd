@@ -7,6 +7,71 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ImageUploadApi {
+  static Future<String?> _uploadImageToEventOnce({
+    required String filePath,
+    required String docname,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('token');
+    final String baseUrl = dotenv.env['SITE_URL'] ?? '';
+
+    if (token == null || token.isEmpty) {
+      debugPrint('No auth token found.');
+      return null;
+    }
+
+    if (baseUrl.isEmpty) {
+      debugPrint('SITE_URL not set in .env');
+      return null;
+    }
+
+    final file = File(filePath);
+    if (!file.existsSync()) {
+      debugPrint('Image file does not exist: $filePath');
+      return null;
+    }
+
+    final fileName = p.basename(filePath);
+    final fileSizeKb = (await file.length()) / 1024;
+    final uploadUrl = '$baseUrl/api/method/upload_file';
+
+    final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+
+    request.fields['doctype'] = 'Event';
+    request.fields['docname'] = docname;
+    request.fields['fieldname'] = 'custom_event_images';
+    request.fields['is_private'] = '0';
+
+    request.headers['Authorization'] = token;
+
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'file',
+        filePath,
+        filename: fileName,
+      ),
+    );
+
+    debugPrint(
+      '[ImageUploadApi] Uploading "$fileName" (${fileSizeKb.toStringAsFixed(1)} KB) to Event: $docname',
+    );
+
+    final streamedResponse = await request.send();
+    final responseBody = await streamedResponse.stream.bytesToString();
+
+    if (streamedResponse.statusCode == 200) {
+      final jsonResponse = jsonDecode(responseBody);
+      final fileUrl = jsonResponse['message']?['file_url'];
+      debugPrint('[ImageUploadApi] Image uploaded successfully: $fileUrl');
+      return fileUrl;
+    }
+
+    debugPrint(
+      '[ImageUploadApi] Upload failed [${streamedResponse.statusCode}] for "$fileName": $responseBody',
+    );
+    return null;
+  }
+
   /// Uploads a single image file to the ERPNext Event doctype
   /// via Frappe's /api/method/upload_file endpoint.
   ///
@@ -100,5 +165,36 @@ class ImageUploadApi {
     }
     debugPrint('✅ Uploaded ${uploadedUrls.length}/${filePaths.length} images.');
     return uploadedUrls;
+  }
+  static Future<String?> uploadImageToEventWithRetry({
+    required String filePath,
+    required String docname,
+    BuildContext? context,
+    int attempts = 2,
+  }) async {
+    final file = File(filePath);
+    if (file.existsSync()) {
+      final fileSizeKb = file.lengthSync() / 1024;
+      debugPrint(
+        '[ImageUploadApi] Starting upload for "$filePath" (${fileSizeKb.toStringAsFixed(1)} KB)',
+      );
+    }
+
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      final result = await uploadImageToEvent(
+        filePath: filePath,
+        docname: docname,
+        context: context,
+      );
+      if (result != null) {
+        return result;
+      }
+
+      if (attempt < attempts) {
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+    }
+
+    return null;
   }
 }

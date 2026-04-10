@@ -4,8 +4,8 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 class LocationTrackerService {
   static final List<LatLng> _locationPoints = [];
   static LatLng? _startPoint;
-  static bool _isTracking = false;
-  static bool _isInitialized = false;
+  static final bool _isTracking = false;
+  static final bool _isInitialized = false;
 
   LatLng? _lastPoint;
   static LatLng? getStartPoint() => _startPoint;

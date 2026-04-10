@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-import 'package:http/http.dart' as http;
 import 'event_list.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
@@ -48,8 +45,8 @@ class _HomescreenState extends State<Homescreen> {
   bool _isActionLoading = false;
   bool _prefsInitialized = false;
 
-  TextEditingController _timeController = TextEditingController();
-  TextEditingController _locationcontroller = TextEditingController();
+  final TextEditingController _timeController = TextEditingController();
+  final TextEditingController _locationcontroller = TextEditingController();
 
   String location = "Press the button to get location";
 
@@ -156,7 +153,7 @@ class _HomescreenState extends State<Homescreen> {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
     if (noInternet) {
@@ -268,7 +265,7 @@ class _HomescreenState extends State<Homescreen> {
   try {
     var connectivity = await Connectivity().checkConnectivity();
 
-    final list = connectivity is List ? connectivity : [connectivity];
+    final list = connectivity;
 
     if (list.contains(ConnectivityResult.none)) {
       Warning.show(context, 'No Internet Connection! Please check your network.', 'Error');
@@ -311,17 +308,13 @@ class _HomescreenState extends State<Homescreen> {
       prefs.getString('email') ?? '',
       context,
     );
-    if (response is List) {
-      officeTypes = response.map((e) => e.toString()).toList();
+    officeTypes = response.map((e) => e.toString()).toList();
     }
-  }
 
   Future<void> _fetchEventList() async {
     var response = await Event.eventList(prefs.getString('email') ?? '');
-    if (response is List) {
-      eventData = response;
+    eventData = response;
     }
-  }
 
   String _formatDate(String? dateTime) {
     if (dateTime == null) return "";
@@ -380,7 +373,7 @@ class _HomescreenState extends State<Homescreen> {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
 
@@ -777,6 +770,10 @@ class _HomescreenState extends State<Homescreen> {
                                   ),
                                 );
                               },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                padding: EdgeInsets.all(1),
+                              ),
                               child: Text(
                                 "See all",
                                 style: TextStyle(
@@ -784,10 +781,6 @@ class _HomescreenState extends State<Homescreen> {
                                   fontWeight: FontWeight.bold,
                                   color: Colors.grey,
                                 ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                padding: EdgeInsets.all(1),
                               ),
                             ),
                           ],

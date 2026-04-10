@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:homegenie/Screen/login.dart';
@@ -13,7 +12,8 @@ import '../utils/widget/camera_service.dart';
 import '../utils/widget/geofence_manager.dart';
 import '../utils/widget/warning.dart';
 // Import geofence_service but hide conflicting types
-import 'package:geofence_service/geofence_service.dart' hide LocationAccuracy, LocationPermission;
+import 'package:geofence_service/geofence_service.dart'
+    hide LocationAccuracy, LocationPermission;
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../utils/api/location_api.dart';
@@ -46,13 +46,11 @@ class _EventDetailsState extends State<EventDetails> {
   List<Map<String, dynamic>> _savedOpportunityLocations = [];
   File? capturedImage;
   String? selectedLocationType;
-  final TextEditingController otherLocationController =
-      TextEditingController();
 
   bool _isLoading = false;
   bool _isActionInProgress = false;
-  bool _isFileLoaded = false;
-  bool _isPlaying = false;
+  final bool _isFileLoaded = false;
+  final bool _isPlaying = false;
   bool _wasRecordingBeforeCall = false;
   bool _shouldStartNewRecordingAfterCall = false;
 
@@ -66,7 +64,7 @@ class _EventDetailsState extends State<EventDetails> {
   // ── Geofence ───────────────────────────────────────────────────────────────
   GeofenceStatus? _geofenceStatus;
 
-  Duration _recordingDuration = Duration.zero;
+  final Duration _recordingDuration = Duration.zero;
   Timer? _durationTimer;
   ValueNotifier<Duration>? _timerNotifier;
 
@@ -159,15 +157,11 @@ class _EventDetailsState extends State<EventDetails> {
 
   @override
   void dispose() {
-    otherLocationController.dispose();
     _audioPlayer.dispose();
     GeofenceManager.instance.stopMonitoring();
     super.dispose();
   }
 
-
-
-  
   // ── Geofence ───────────────────────────────────────────────────────────────
 
   Future<void> _startGeofenceForEvent(double lat, double lng) async {
@@ -175,18 +169,20 @@ class _EventDetailsState extends State<EventDetails> {
       if (!mounted) return;
       setState(() => _geofenceStatus = status);
 
-      final msg = status == GeofenceStatus.ENTER
-          ? '📍 You have entered the event zone.'
-          : status == GeofenceStatus.EXIT
+      final msg =
+          status == GeofenceStatus.ENTER
+              ? '📍 You have entered the event zone.'
+              : status == GeofenceStatus.EXIT
               ? '🚪 You have left the event zone.'
               : '⏱ You are still within the event zone.';
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
-          backgroundColor: status == GeofenceStatus.ENTER
-              ? Colors.green
-              : status == GeofenceStatus.EXIT
+          backgroundColor:
+              status == GeofenceStatus.ENTER
+                  ? Colors.green
+                  : status == GeofenceStatus.EXIT
                   ? Colors.orange
                   : Colors.blue,
         ),
@@ -215,7 +211,7 @@ class _EventDetailsState extends State<EventDetails> {
     });
 
     try {
-      final url = await ImageUploadApi.uploadImageToEvent(
+      final url = await ImageUploadApi.uploadImageToEventWithRetry(
         filePath: file.path,
         docname: widget.eventid,
         context: context,
@@ -254,7 +250,8 @@ class _EventDetailsState extends State<EventDetails> {
     setState(() {
       final removedFile = _capturedPhotos.removeAt(index);
       if (capturedImage?.path == removedFile.path) {
-        capturedImage = _capturedPhotos.isNotEmpty ? _capturedPhotos.last : null;
+        capturedImage =
+            _capturedPhotos.isNotEmpty ? _capturedPhotos.last : null;
       }
     });
   }
@@ -286,7 +283,7 @@ class _EventDetailsState extends State<EventDetails> {
     required double maxWidth,
     required double maxHeight,
   }) {
-    for (double fontSize = 24; fontSize >= 13; fontSize -= 1) {
+    for (double fontSize = 18; fontSize >= 10; fontSize -= 1) {
       final painter = TextPainter(
         text: TextSpan(
           text: text,
@@ -312,7 +309,7 @@ class _EventDetailsState extends State<EventDetails> {
         text: text,
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 13,
+          fontSize: 10,
           fontWeight: FontWeight.w700,
           height: 1.12,
         ),
@@ -342,6 +339,22 @@ class _EventDetailsState extends State<EventDetails> {
       mapImage = await decodeImageFromList(mapBytes);
     }
 
+    const maxOutputDimension = 960.0;
+    final scale =
+        math.max(originalImage.width, originalImage.height) >
+                maxOutputDimension
+            ? maxOutputDimension /
+                math.max(originalImage.width, originalImage.height)
+            : 1.0;
+    final int targetWidth = math.max(
+      1,
+      (originalImage.width * scale).round(),
+    ).toInt();
+    final int targetHeight = math.max(
+      1,
+      (originalImage.height * scale).round(),
+    ).toInt();
+
     final stampText = _buildGpsStampText(
       capturedOn: capturedOn,
       lat: lat,
@@ -349,25 +362,24 @@ class _EventDetailsState extends State<EventDetails> {
       address: address,
     );
 
-    final footerHeight = math.max(
-      120.0,
-      originalImage.height * 0.25,
-    );
-    final footerTop = originalImage.height.toDouble() - footerHeight;
-    final horizontalPadding = originalImage.width * 0.025;
-    final verticalPadding = footerHeight * 0.07;
-    final mapSize = mapImage == null
-        ? 0.0
-        : math.min(
-            footerHeight - (verticalPadding * 2),
-            originalImage.width * 0.18,
-          );
-    final textStartX = mapImage == null
-        ? horizontalPadding
-        : horizontalPadding + mapSize + horizontalPadding;
+    final footerHeight = math.max(120.0, targetHeight * 0.28);
+    final footerTop = targetHeight.toDouble() - footerHeight;
+    final horizontalPadding = targetWidth * 0.02;
+    final verticalPadding = footerHeight * 0.08;
+    final mapSize =
+        mapImage == null
+            ? 0.0
+            : math.min(
+              footerHeight - (verticalPadding * 2),
+              targetWidth * 0.26,
+            );
+    final textStartX =
+        mapImage == null
+            ? horizontalPadding
+            : horizontalPadding + mapSize + horizontalPadding;
     final textWidth = math.max(
       1.0,
-      originalImage.width.toDouble() - textStartX - horizontalPadding,
+      targetWidth.toDouble() - textStartX - horizontalPadding,
     );
     final textHeight = math.max(1.0, footerHeight - (verticalPadding * 2));
     final textPainter = _buildGpsTextPainter(
@@ -379,14 +391,19 @@ class _EventDetailsState extends State<EventDetails> {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
 
-    canvas.drawImage(originalImage, Offset.zero, Paint());
-    canvas.drawRect(
+    canvas.drawImageRect(
+      originalImage,
       Rect.fromLTWH(
         0,
-        footerTop,
+        0,
         originalImage.width.toDouble(),
-        footerHeight,
+        originalImage.height.toDouble(),
       ),
+      Rect.fromLTWH(0, 0, targetWidth.toDouble(), targetHeight.toDouble()),
+      Paint(),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, footerTop, targetWidth.toDouble(), footerHeight),
       Paint()..color = Colors.black.withOpacity(0.70),
     );
 
@@ -416,20 +433,15 @@ class _EventDetailsState extends State<EventDetails> {
 
     canvas.save();
     canvas.clipRect(
-      Rect.fromLTWH(
-        textStartX,
-        footerTop,
-        textWidth,
-        footerHeight,
-      ),
+      Rect.fromLTWH(textStartX, footerTop, textWidth, footerHeight),
     );
     textPainter.paint(canvas, Offset(textStartX, safeTextTop));
     canvas.restore();
 
     final stampedImage = await recorder.endRecording().toImage(
-          originalImage.width,
-          originalImage.height,
-        );
+      targetWidth,
+      targetHeight,
+    );
     final byteData = await stampedImage.toByteData(
       format: ui.ImageByteFormat.png,
     );
@@ -463,20 +475,45 @@ class _EventDetailsState extends State<EventDetails> {
 
     try {
       for (final file in List<File>.from(_capturedPhotos)) {
-        final stampedFile = await _createGpsStampedImage(
-          file: file,
-          lat: lat,
-          lng: lng,
-          address: address,
-        );
-        final url = await ImageUploadApi.uploadImageToEvent(
-          filePath: stampedFile.path,
-          docname: widget.eventid,
-          context: context,
-        );
+        File? stampedFile;
+        try {
+          stampedFile = await _createGpsStampedImage(
+            file: file,
+            lat: lat,
+            lng: lng,
+            address: address,
+          );
 
-        if (url != null) {
-          successCount++;
+          String? url = await ImageUploadApi.uploadImageToEventWithRetry(
+            filePath: stampedFile.path,
+            docname: widget.eventid,
+            context: context,
+          );
+
+          if (url == null && stampedFile.path != file.path) {
+            debugPrint(
+              '[EventDetails] Retrying upload with original file: ${file.path}',
+            );
+            url = await ImageUploadApi.uploadImageToEventWithRetry(
+              filePath: file.path,
+              docname: widget.eventid,
+              context: context,
+            );
+          }
+
+          if (url != null) {
+            successCount++;
+          }
+        } catch (e) {
+          debugPrint('[EventDetails] Photo upload failed for ${file.path}: $e');
+        } finally {
+          if (stampedFile != null &&
+              stampedFile.path != file.path &&
+              stampedFile.existsSync()) {
+            try {
+              stampedFile.deleteSync();
+            } catch (_) {}
+          }
         }
       }
 
@@ -486,10 +523,12 @@ class _EventDetailsState extends State<EventDetails> {
             content: Text(
               successCount == _capturedPhotos.length
                   ? 'Photo uploaded to Event successfully!'
-                  : 'Some photos failed to upload. Please try again.',
+                  : 'Uploaded $successCount/${_capturedPhotos.length} photos. Some photos failed to upload.',
             ),
             backgroundColor:
-                successCount == _capturedPhotos.length ? Colors.green : Colors.orange,
+                successCount == _capturedPhotos.length
+                    ? Colors.green
+                    : Colors.orange,
           ),
         );
       }
@@ -507,19 +546,16 @@ class _EventDetailsState extends State<EventDetails> {
 
   void showLocationDialog(VoidCallback onSuccess) {
     String? tempSelectedLocationType = selectedLocationType;
-    final tempOtherLocationController = TextEditingController(
-      text: otherLocationController.text,
-    );
     final locationOptions = _getAvailableLocationTypes();
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
+      builder: (dialogContext) {
         return PopScope(
           canPop: false,
           child: StatefulBuilder(
-            builder: (context, dialogSetState) {
+            builder: (statefulContext, dialogSetState) {
               return AlertDialog(
                 title: const Text("Select Location Type"),
                 content: Column(
@@ -529,39 +565,25 @@ class _EventDetailsState extends State<EventDetails> {
                       value: tempSelectedLocationType,
                       hint: const Text("Select Location"),
                       isExpanded: true,
-                      items: locationOptions
-                          .map(
-                            (e) => DropdownMenuItem(
-                              value: e,
-                              child: Text(e),
-                            ),
-                          )
-                          .toList(),
+                      items:
+                          locationOptions
+                              .map(
+                                (e) =>
+                                    DropdownMenuItem(value: e, child: Text(e)),
+                              )
+                              .toList(),
                       onChanged: (value) {
                         dialogSetState(() {
                           tempSelectedLocationType = value;
-                          if (value != "Others" ||
-                              !locationOptions.contains("Others")) {
-                            tempOtherLocationController.clear();
-                          }
                         });
                       },
                     ),
-                    if (tempSelectedLocationType == "Others" &&
-                        locationOptions.contains("Others"))
-                      TextField(
-                        controller: tempOtherLocationController,
-                        decoration: const InputDecoration(
-                          hintText: "Enter location",
-                        ),
-                      ),
                   ],
                 ),
                 actions: [
                   TextButton(
                     onPressed: () {
-                      tempOtherLocationController.dispose();
-                      Navigator.pop(context);
+                      Navigator.pop(dialogContext);
                     },
                     child: const Text("Cancel"),
                   ),
@@ -569,45 +591,35 @@ class _EventDetailsState extends State<EventDetails> {
                     onPressed: () async {
                       if (tempSelectedLocationType == null) return;
 
-                      if (tempSelectedLocationType == "Others" &&
-                          locationOptions.contains("Others") &&
-                          tempOtherLocationController.text.trim().isEmpty) {
-                        return;
-                      }
-
                       setState(() {
                         selectedLocationType = tempSelectedLocationType;
-                        otherLocationController.text =
-                            tempOtherLocationController.text.trim();
                       });
 
-                      final locationLabel =
-                          tempSelectedLocationType == "Others"
-                                  && locationOptions.contains("Others")
-                              ? tempOtherLocationController.text.trim()
-                              : tempSelectedLocationType!;
+                      final shouldUpdateEventLocation =
+                          _requiresLocationBeforeCheckout();
 
-                      final isUpdated = await Event.updateEventLocationType(
-                        eventId: widget.eventid,
-                        locationType: locationLabel,
-                        context: context,
-                      );
+                      if (shouldUpdateEventLocation) {
+                        final isUpdated = await Event.updateEventLocationType(
+                          eventId: widget.eventid,
+                          locationType: tempSelectedLocationType!,
+                          context: context,
+                        );
 
-                      if (!isUpdated) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                "Unable to update Event location.",
+                        if (!isUpdated) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Unable to update Event location.",
+                                ),
                               ),
-                            ),
-                          );
+                            );
+                          }
+                          return;
                         }
-                        return;
                       }
 
-                      tempOtherLocationController.dispose();
-                      Navigator.pop(context);
+                      Navigator.pop(dialogContext);
                       onSuccess();
                     },
                     child: const Text("OK"),
@@ -622,7 +634,7 @@ class _EventDetailsState extends State<EventDetails> {
   }
 
   bool _isSiteVisitEvent() {
-    return eventData['event']?['event_category'] == "Other";
+    return eventData['event']?['event_category'] == "Site Visit";
   }
 
   Map<String, dynamic>? _getPrimaryParticipant() {
@@ -640,7 +652,8 @@ class _EventDetailsState extends State<EventDetails> {
     final participant = _getPrimaryParticipant();
     if (participant == null) return '';
 
-    final directMatch = participant['opportunity_from']?.toString() ??
+    final directMatch =
+        participant['opportunity_from']?.toString() ??
         participant['mention']?.toString() ??
         participant['reference_docname']?.toString();
 
@@ -688,6 +701,10 @@ class _EventDetailsState extends State<EventDetails> {
     return _isSiteVisitEvent();
   }
 
+  bool _hasCapturedCheckoutPhoto() {
+    return _capturedPhotos.isNotEmpty || capturedImage != null;
+  }
+
   bool _requiresLocationBeforeCheckIn() {
     return _isSiteVisitEvent() && !_isNewVisit();
   }
@@ -695,14 +712,21 @@ class _EventDetailsState extends State<EventDetails> {
   List<String> _getAvailableLocationTypes() {
     if (_requiresLocationBeforeCheckIn() &&
         _savedOpportunityLocations.isNotEmpty) {
-      return _savedOpportunityLocations
+      final options =
+          _savedOpportunityLocations
           .map((row) => row['location_type']?.toString() ?? '')
           .where((value) => value.isNotEmpty)
           .toSet()
           .toList();
+
+      if (!options.contains("Others")) {
+        options.add("Others");
+      }
+
+      return options;
     }
 
-    return ["Site", "Office", "Home", "Others"];
+    return ["Site", "Office", "Home"];
   }
 
   Map<String, dynamic>? _getSavedLocationRow(String? locationType) {
@@ -754,7 +778,6 @@ class _EventDetailsState extends State<EventDetails> {
 
   void _resetSelectedLocation() {
     selectedLocationType = null;
-    otherLocationController.clear();
   }
 
   Future<void> _loadOpportunityLocations() async {
@@ -783,13 +806,6 @@ class _EventDetailsState extends State<EventDetails> {
     }
   }
 
-  String _getSelectedLocationValue() {
-    if (selectedLocationType == "Others") {
-      return otherLocationController.text.trim();
-    }
-    return selectedLocationType ?? '';
-  }
-
   Future<void> performCheckIn({
     required String? userEmail,
     required String eventId,
@@ -807,10 +823,8 @@ class _EventDetailsState extends State<EventDetails> {
     }
 
     if (_requiresLocationBeforeCheckIn() &&
-        !_isWithinAllowedLocation(
-          currentLat: lat,
-          currentLng: lng,
-        )) {
+        selectedLocationType != "Others" &&
+        !_isWithinAllowedLocation(currentLat: lat, currentLng: lng)) {
       Warning.show(
         context,
         "You are not within 100m of the selected location. Check-in is restricted.",
@@ -830,23 +844,12 @@ class _EventDetailsState extends State<EventDetails> {
 
     if (response['message'] != null) {
       if (response['message']['status'] == "success") {
-        Warning.show(
-          context,
-          response['message']['message'],
-          "Success",
-        );
-        await prefs.setBool(
-          'with_event',
-          true,
-        );
+        Warning.show(context, response['message']['message'], "Success");
+        await prefs.setBool('with_event', true);
         await _startGeofenceForEvent(lat, lng);
         _fetchData();
       } else if (response['message']['status'] == "error") {
-        Warning.show(
-          context,
-          response['message']['message'],
-          "Error",
-        );
+        Warning.show(context, response['message']['message'], "Error");
       }
     }
   }
@@ -866,9 +869,7 @@ class _EventDetailsState extends State<EventDetails> {
     );
 
     if (isOtpRequired) {
-      bool confirmed = await showOTPDialog(
-        context,
-      );
+      bool confirmed = await showOTPDialog(context);
 
       if (!confirmed) {
         Warning.show(
@@ -904,10 +905,7 @@ class _EventDetailsState extends State<EventDetails> {
             )
             .toList();
 
-    final lastLatLng = prefs.getString(
-          'last_lat_lng',
-        ) ??
-        '';
+    final lastLatLng = prefs.getString('last_lat_lng') ?? '';
 
     final response = await Event.eventCheckout(
       userEmail,
@@ -918,34 +916,19 @@ class _EventDetailsState extends State<EventDetails> {
       workingHrs,
       formattedDistanceWithUnit,
       lastLatLng,
-      jsonEncode(
-        locationLogs,
-      ),
+      jsonEncode(locationLogs),
       context,
     );
     if (response['message'] != null) {
       if (response['message']['status'] == "success") {
         LocationTrackerService.startTracking(
-          start: LatLng(
-            position.latitude,
-            position.longitude,
-          ),
+          start: LatLng(position.latitude, position.longitude),
         );
 
-        Warning.show(
-          context,
-          response['message']['message'],
-          "Success",
-        );
-        await prefs.setString(
-          'last_checkout_address',
-          address,
-        );
+        Warning.show(context, response['message']['message'], "Success");
+        await prefs.setString('last_checkout_address', address);
 
-        await prefs.setString(
-          'last_lat_lng',
-          '$lat,$lng',
-        );
+        await prefs.setString('last_lat_lng', '$lat,$lng');
 
         _fetchData();
 
@@ -964,52 +947,47 @@ class _EventDetailsState extends State<EventDetails> {
                 baseUrl: dotenv.env['SITE_URL'] ?? '',
               );
             } else {
-              print(
-                "âš ï¸ Skipping missing file: $path",
-              );
+              print("âš ï¸ Skipping missing file: $path");
             }
           }
 
           AudioRecordingService().resetRecordings();
-        } else {
-          Warning.show(
-            context,
-            "Audio file not found. Checkout will continue without recording.",
-            "Warning",
-          );
         }
+        // } else {
+        //   Warning.show(
+        //     context,
+        //     "Audio file not found. Checkout will continue without recording.",
+        //     "Warning",
+        //   );
+        // }
       } else {
-        Warning.show(
-          context,
-          "Already checked in and out",
-          "",
-        );
+        Warning.show(context, "Already checked in and out", "");
       }
     }
   }
 
   Future<void> _checkPing() async {
     try {
-              var connectivity = await Connectivity().checkConnectivity();
+      var connectivity = await Connectivity().checkConnectivity();
 
-    bool noInternet = false;
+      bool noInternet = false;
 
-    if (connectivity == ConnectivityResult.none) {
-      noInternet = true;
-    }
+      if (connectivity == ConnectivityResult.none) {
+        noInternet = true;
+      }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
-      noInternet = true;
-    }
+      if (connectivity.contains(ConnectivityResult.none)) {
+        noInternet = true;
+      }
 
-    if (noInternet) {
-      Warning.show(
-        context,
-        'No Internet Connection! Please check your network.',
-        'Error',
-      );
-      return;
-    }
+      if (noInternet) {
+        Warning.show(
+          context,
+          'No Internet Connection! Please check your network.',
+          'Error',
+        );
+        return;
+      }
       var pingResult = await Check.pingpong();
       if (pingResult == false) {
         Warning.show(
@@ -1043,7 +1021,6 @@ class _EventDetailsState extends State<EventDetails> {
           _isLoading = false;
         });
         _init();
-
       }
     } catch (e) {
       print('Error during ping: $e');
@@ -1086,7 +1063,7 @@ class _EventDetailsState extends State<EventDetails> {
       'participant=$participant',
     );
 
-    if (referenceDocname == null || referenceDocname.isEmpty) {
+    if (referenceDocname.isEmpty) {
       debugPrint(
         '[EventDetails] No participant reference found. Defaulting visit type to New.',
       );
@@ -1116,20 +1093,24 @@ class _EventDetailsState extends State<EventDetails> {
     }
   }
 
-String _formatTime(String? dateTime) {
-  if (dateTime == null || dateTime.isEmpty) return "--:--";
+  String _formatTime(String? dateTime) {
+    if (dateTime == null || dateTime.isEmpty) return "--:--";
 
-  try {
-    DateTime dt = DateTime.parse(dateTime);
-    String period = dt.hour >= 12 ? "pm" : "am";
-    int hour = dt.hour > 12 ? dt.hour - 12 : dt.hour == 0 ? 12 : dt.hour;
-    String minute = dt.minute.toString().padLeft(2, '0');
-    return "$hour:$minute$period";
-  } catch (e) {
-    return "--:--";
+    try {
+      DateTime dt = DateTime.parse(dateTime);
+      String period = dt.hour >= 12 ? "pm" : "am";
+      int hour =
+          dt.hour > 12
+              ? dt.hour - 12
+              : dt.hour == 0
+              ? 12
+              : dt.hour;
+      String minute = dt.minute.toString().padLeft(2, '0');
+      return "$hour:$minute$period";
+    } catch (e) {
+      return "--:--";
+    }
   }
-}
-
 
   String _calculateWorkingHours(String? checkIn, String? checkOut) {
     if (checkIn == null || checkOut == null) return "--:--";
@@ -1244,7 +1225,7 @@ String _formatTime(String? dateTime) {
       String url = '$baseUrl/api/method/upload_file';
       var request = http.MultipartRequest('POST', Uri.parse(url));
 
-      request.fields['doctype'] = '$doctype';
+      request.fields['doctype'] = doctype;
       request.fields['docname'] = docname ?? '';
       request.headers['Authorization'] = token;
       request.files.add(
@@ -1304,12 +1285,19 @@ String _formatTime(String? dateTime) {
     }
 
     try {
-      final eventDate = DateTime.parse(startsOn).toLocal();
-      final now = DateTime.now().toLocal();
+      final eventDate = DateTime.parse(startsOn);
+      final today = DateTime.now();
 
-      return eventDate.year == now.year &&
-          eventDate.month == now.month &&
-          eventDate.day == now.day;
+      // Extract date only (ignore time) - like DATE() in SQL
+      final eventDateOnly = DateTime(eventDate.year, eventDate.month, eventDate.day);
+      final todayOnly = DateTime(today.year, today.month, today.day);
+
+      debugPrint(
+        '[EventDetails] Comparing dates for event ${widget.eventid}: '
+        'eventDate=$eventDateOnly, today=$todayOnly',
+      );
+
+      return eventDateOnly.isAtSameMomentAs(todayOnly);
     } catch (e) {
       debugPrint(
         '[EventDetails] invalid starts_on for event ${widget.eventid}: $startsOn, error=$e',
@@ -1400,9 +1388,7 @@ String _formatTime(String? dateTime) {
                     );
                     if (isValid) {
                       resendTimer?.cancel();
-                      Navigator.of(
-                        dialogContext,
-                      ).pop(true);
+                      Navigator.of(dialogContext).pop(true);
 
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('OTP Verified')),
@@ -1424,8 +1410,8 @@ String _formatTime(String? dateTime) {
   @override
   Widget build(BuildContext context) {
     Color getActionColor() {
-      final checkIn = eventData['event']?['custom_check_in']?? '';
-      final checkOut = eventData['event']?['custom_check_out']?? '';
+      final checkIn = eventData['event']?['custom_check_in'] ?? '';
+      final checkOut = eventData['event']?['custom_check_out'] ?? '';
 
       if ((checkIn == null || checkIn.isEmpty) &&
           (checkOut == null || checkOut.isEmpty)) {
@@ -1438,8 +1424,8 @@ String _formatTime(String? dateTime) {
     }
 
     String getButtonLabel() {
-      final checkIn = eventData['event']?['custom_check_in']?? '';
-      final checkOut = eventData['event']?['custom_check_out']?? '';
+      final checkIn = eventData['event']?['custom_check_in'] ?? '';
+      final checkOut = eventData['event']?['custom_check_out'] ?? '';
 
       if ((checkIn == null || checkIn.isEmpty) &&
           (checkOut == null || checkOut.isEmpty)) {
@@ -1463,9 +1449,9 @@ String _formatTime(String? dateTime) {
             _isLoading
                 ? Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
-                  onRefresh: ()async{
-    await _checkPing(); 
-                  _fetchData();
+                  onRefresh: () async {
+                    await _checkPing();
+                    _fetchData();
                   },
                   color: Colors.blue,
                   child: Padding(
@@ -1580,10 +1566,9 @@ String _formatTime(String? dateTime) {
                           child: TabBarView(
                             children: [
                               RefreshIndicator(
-                                onRefresh: ()async{
-
-    await _checkPing(); 
-                                _fetchData();
+                                onRefresh: () async {
+                                  await _checkPing();
+                                  _fetchData();
                                 },
                                 child: SingleChildScrollView(
                                   physics:
@@ -1617,9 +1602,7 @@ String _formatTime(String? dateTime) {
                                                   }
 
                                                   final userEmail = prefs
-                                                      .getString(
-                                                        'email',
-                                                      );
+                                                      .getString('email');
                                                   final eventId =
                                                       widget.eventid;
                                                   String? checkIn =
@@ -1701,7 +1684,7 @@ String _formatTime(String? dateTime) {
                                                         lng,
                                                       );
 
-                                                  final working_hrs =
+                                                  final workingHrs =
                                                       _calculateWorkingHours(
                                                         eventData['event']['custom_check_in'],
                                                         DateTime.now()
@@ -1740,23 +1723,6 @@ String _formatTime(String? dateTime) {
                                                         return;
                                                       }
 
-                                                      if (selectedLocationType ==
-                                                              "Others" &&
-                                                          otherLocationController
-                                                              .text
-                                                              .trim()
-                                                              .isEmpty) {
-                                                        ScaffoldMessenger.of(
-                                                          context,
-                                                        ).showSnackBar(
-                                                          const SnackBar(
-                                                            content: Text(
-                                                              "Enter location",
-                                                            ),
-                                                          ),
-                                                        );
-                                                        return;
-                                                      }
                                                     }
 
                                                     await performCheckIn(
@@ -1766,7 +1732,6 @@ String _formatTime(String? dateTime) {
                                                       lng: lng,
                                                       address: address,
                                                     );
-                                                    
                                                   } else if ((checkIn != null &&
                                                           checkIn.isNotEmpty) &&
                                                       (checkOut == null ||
@@ -1776,8 +1741,7 @@ String _formatTime(String? dateTime) {
                                                           null) {
                                                         showLocationDialog(() {
                                                           if (_requiresPhotoBeforeCheckout() &&
-                                                              capturedImage ==
-                                                                  null) {
+                                                              !_hasCapturedCheckoutPhoto()) {
                                                             ScaffoldMessenger.of(
                                                               context,
                                                             ).showSnackBar(
@@ -1798,36 +1762,17 @@ String _formatTime(String? dateTime) {
                                                             lng: lng,
                                                             address: address,
                                                             workingHrs:
-                                                                working_hrs,
-                                                            position:
-                                                                position,
+                                                                workingHrs,
+                                                            position: position,
                                                           );
                                                         });
                                                         return;
                                                       }
 
-                                                      if (selectedLocationType ==
-                                                              "Others" &&
-                                                          otherLocationController
-                                                              .text
-                                                              .trim()
-                                                              .isEmpty) {
-                                                        ScaffoldMessenger.of(
-                                                          context,
-                                                        ).showSnackBar(
-                                                          const SnackBar(
-                                                            content: Text(
-                                                              "Enter location",
-                                                            ),
-                                                          ),
-                                                        );
-                                                        return;
-                                                      }
                                                     }
 
                                                     if (_requiresPhotoBeforeCheckout()) {
-                                                      if (capturedImage ==
-                                                          null) {
+                                                      if (!_hasCapturedCheckoutPhoto()) {
                                                         ScaffoldMessenger.of(
                                                           context,
                                                         ).showSnackBar(
@@ -1898,7 +1843,7 @@ String _formatTime(String? dateTime) {
                                                             )
                                                             .toList();
 
-                                                    final last_lat_lng =
+                                                    final lastLatLng =
                                                         prefs.getString(
                                                           'last_lat_lng',
                                                         ) ??
@@ -1911,9 +1856,9 @@ String _formatTime(String? dateTime) {
                                                           lat,
                                                           lng,
                                                           address,
-                                                          working_hrs,
+                                                          workingHrs,
                                                           formattedDistanceWithUnit,
-                                                          last_lat_lng,
+                                                          lastLatLng,
                                                           jsonEncode(
                                                             locationLogs,
                                                           ),
@@ -1955,7 +1900,8 @@ String _formatTime(String? dateTime) {
                                                             'event_id=$eventId, reference_docname=$referenceDocname',
                                                           );
 
-                                                          if (referenceDocname.isNotEmpty) {
+                                                          if (referenceDocname
+                                                              .isNotEmpty) {
                                                             await Event.saveCustomerLocationFromVisit(
                                                               eventId: eventId,
                                                               referenceDocname:
@@ -2009,13 +1955,14 @@ String _formatTime(String? dateTime) {
 
                                                           AudioRecordingService()
                                                               .resetRecordings();
-                                                        } else {
-                                                          Warning.show(
-                                                            context,
-                                                            "Audio file not found. Checkout will continue without recording.",
-                                                            "Warning",
-                                                          );
                                                         }
+                                                        // } else {
+                                                        //   Warning.show(
+                                                        //     context,
+                                                        //     "Audio file not found. Checkout will continue without recording.",
+                                                        //     "Warning",
+                                                        //   );
+                                                        // }
                                                       } else {
                                                         Warning.show(
                                                           context,
@@ -2035,7 +1982,8 @@ String _formatTime(String? dateTime) {
                                                 } finally {
                                                   if (mounted) {
                                                     setState(() {
-                                                      _isActionInProgress = false;
+                                                      _isActionInProgress =
+                                                          false;
                                                     });
                                                   }
                                                 }
@@ -2165,81 +2113,73 @@ String _formatTime(String? dateTime) {
                                         ],
 
                                         // ── Camera capture button ──────────
-                                        if (eventData['event']
-                                                    ?['custom_check_in'] !=
+                                        if (eventData['event']?['custom_check_in'] !=
                                                 null &&
-                                            (eventData['event']
-                                                        ?['custom_check_out'] ==
+                                            (eventData['event']?['custom_check_out'] ==
                                                     null ||
-                                                eventData['event']
-                                                        ?['custom_check_out']
+                                                eventData['event']?['custom_check_out']
                                                     .isEmpty) &&
                                             _requiresPhotoBeforeCheckout()) ...[
                                           const SizedBox(height: 12),
                                           _isUploadingPhoto
                                               ? const Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: [
-                                                    SizedBox(
-                                                      width: 20,
-                                                      height: 20,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
-                                                    ),
-                                                    SizedBox(width: 10),
-                                                    Text('Uploading photo...'),
-                                                  ],
-                                                )
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  SizedBox(
+                                                    width: 20,
+                                                    height: 20,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                  ),
+                                                  SizedBox(width: 10),
+                                                  Text('Uploading photo...'),
+                                                ],
+                                              )
                                               : ElevatedButton.icon(
-                                                  icon: const Icon(
-                                                    Icons.camera_alt,
-                                                    color: Colors.white,
-                                                    size: 20,
-                                                  ),
-                                                  label: Text(
-                                                    _capturedPhotos.isEmpty
-                                                        ? 'Capture Photo'
-                                                        : 'Capture Photo (${_capturedPhotos.length})',
-                                                    style: const TextStyle(
-                                                      fontSize: 15,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                  style:
-                                                      ElevatedButton.styleFrom(
-                                                    backgroundColor:
-                                                        Colors.indigo,
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                      horizontal: 18,
-                                                      vertical: 10,
-                                                    ),
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              25),
-                                                    ),
-                                                    elevation: 4,
-                                                  ),
-                                                  onPressed:
-                                                      _capturePhotoForCheckout,
+                                                icon: const Icon(
+                                                  Icons.camera_alt,
+                                                  color: Colors.white,
+                                                  size: 20,
                                                 ),
+                                                label: Text(
+                                                  _capturedPhotos.isEmpty
+                                                      ? 'Capture Photo'
+                                                      : 'Capture Photo (${_capturedPhotos.length})',
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      Colors.indigo,
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 18,
+                                                        vertical: 10,
+                                                      ),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          25,
+                                                        ),
+                                                  ),
+                                                  elevation: 4,
+                                                ),
+                                                onPressed:
+                                                    _capturePhotoForCheckout,
+                                              ),
                                         ],
 
                                         // Thumbnail preview of captured photos
-                                        if (eventData['event']
-                                                    ?['custom_check_in'] !=
+                                        if (eventData['event']?['custom_check_in'] !=
                                                 null &&
-                                            (eventData['event']
-                                                        ?['custom_check_out'] ==
+                                            (eventData['event']?['custom_check_out'] ==
                                                     null ||
-                                                eventData['event']
-                                                        ?['custom_check_out']
+                                                eventData['event']?['custom_check_out']
                                                     .isEmpty) &&
                                             _requiresPhotoBeforeCheckout() &&
                                             _capturedPhotos.isNotEmpty) ...[
@@ -2249,111 +2189,63 @@ String _formatTime(String? dateTime) {
                                             child: ListView.builder(
                                               scrollDirection: Axis.horizontal,
                                               itemCount: _capturedPhotos.length,
-                                              itemBuilder: (ctx, i) => Stack(
-                                                children: [
-                                                  Container(
-                                                    margin: const EdgeInsets.only(
-                                                        right: 8),
-                                                    width: 70,
-                                                    height: 70,
-                                                    decoration: BoxDecoration(
-                                                      borderRadius:
-                                                          BorderRadius.circular(8),
-                                                      image: DecorationImage(
-                                                        image: FileImage(
-                                                            _capturedPhotos[i]),
-                                                        fit: BoxFit.cover,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Positioned(
-                                                    top: 2,
-                                                    right: 10,
-                                                    child: GestureDetector(
-                                                      onTap: () =>
-                                                          _removeCapturedPhotoAt(i),
-                                                      child: Container(
-                                                        padding:
-                                                            const EdgeInsets.all(2),
-                                                        decoration:
-                                                            const BoxDecoration(
-                                                          color: Colors.black54,
-                                                          shape: BoxShape.circle,
-                                                        ),
-                                                        child: const Icon(
-                                                          Icons.close,
-                                                          color: Colors.white,
-                                                          size: 14,
+                                              itemBuilder:
+                                                  (ctx, i) => Stack(
+                                                    children: [
+                                                      Container(
+                                                        margin:
+                                                            const EdgeInsets.only(
+                                                              right: 8,
+                                                            ),
+                                                        width: 70,
+                                                        height: 70,
+                                                        decoration: BoxDecoration(
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                8,
+                                                              ),
+                                                          image: DecorationImage(
+                                                            image: FileImage(
+                                                              _capturedPhotos[i],
+                                                            ),
+                                                            fit: BoxFit.cover,
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
+                                                      Positioned(
+                                                        top: 2,
+                                                        right: 10,
+                                                        child: GestureDetector(
+                                                          onTap:
+                                                              () =>
+                                                                  _removeCapturedPhotoAt(
+                                                                    i,
+                                                                  ),
+                                                          child: Container(
+                                                            padding:
+                                                                const EdgeInsets.all(
+                                                                  2,
+                                                                ),
+                                                            decoration:
+                                                                const BoxDecoration(
+                                                                  color:
+                                                                      Colors
+                                                                          .black54,
+                                                                  shape:
+                                                                      BoxShape
+                                                                          .circle,
+                                                                ),
+                                                            child: const Icon(
+                                                              Icons.close,
+                                                              color:
+                                                                  Colors.white,
+                                                              size: 14,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-
-                                        // ── Geofence status badge ──────────
-                                        if (_geofenceStatus != null) ...[
-                                          const SizedBox(height: 12),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 14, vertical: 6),
-                                            decoration: BoxDecoration(
-                                              color: _geofenceStatus ==
-                                                      GeofenceStatus.ENTER
-                                                  ? Colors.green.shade100
-                                                  : _geofenceStatus ==
-                                                          GeofenceStatus.EXIT
-                                                      ? Colors.orange.shade100
-                                                      : Colors.blue.shade100,
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                              border: Border.all(
-                                                color: _geofenceStatus ==
-                                                        GeofenceStatus.ENTER
-                                                    ? Colors.green
-                                                    : _geofenceStatus ==
-                                                            GeofenceStatus.EXIT
-                                                        ? Colors.orange
-                                                        : Colors.blue,
-                                              ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  _geofenceStatus ==
-                                                          GeofenceStatus.ENTER
-                                                      ? Icons.location_on
-                                                      : _geofenceStatus ==
-                                                              GeofenceStatus.EXIT
-                                                          ? Icons.location_off
-                                                          : Icons
-                                                              .location_searching,
-                                                  size: 16,
-                                                  color: _geofenceStatus ==
-                                                          GeofenceStatus.ENTER
-                                                      ? Colors.green
-                                                      : _geofenceStatus ==
-                                                              GeofenceStatus.EXIT
-                                                          ? Colors.orange
-                                                          : Colors.blue,
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  _geofenceStatus ==
-                                                          GeofenceStatus.ENTER
-                                                      ? 'Inside event zone'
-                                                      : _geofenceStatus ==
-                                                              GeofenceStatus.EXIT
-                                                          ? 'Outside event zone'
-                                                          : 'Dwelling in zone',
-                                                  style: const TextStyle(
-                                                      fontSize: 12),
-                                                ),
-                                              ],
                                             ),
                                           ),
                                         ],
@@ -2411,7 +2303,8 @@ String _formatTime(String? dateTime) {
                                                   Icon(Icons.timer),
                                                   Text(
                                                     _formatTime(
-                                                      eventData['event']?['custom_check_in']?? '',
+                                                      eventData['event']?['custom_check_in'] ??
+                                                          '',
                                                     ),
                                                   ),
                                                   Text("Check In"),
@@ -2422,21 +2315,24 @@ String _formatTime(String? dateTime) {
                                                   Icon(Icons.timer),
                                                   Text(
                                                     _formatTime(
-                                                      eventData['event']?['custom_check_out']?? '',
+                                                      eventData['event']?['custom_check_out'] ??
+                                                          '',
                                                     ),
                                                   ),
                                                   Text("Check Out"),
                                                 ],
                                               ),
-                                              Container(
+                                              SizedBox(
                                                 width: 90,
                                                 child: Column(
                                                   children: [
                                                     Icon(Icons.timer),
                                                     Text(
                                                       _calculateWorkingHours(
-                                                        eventData['event']?['custom_check_in'] ?? '',
-                                                        eventData['event']?['custom_check_out'] ?? '',
+                                                        eventData['event']?['custom_check_in'] ??
+                                                            '',
+                                                        eventData['event']?['custom_check_out'] ??
+                                                            '',
                                                       ),
                                                     ),
 
@@ -2453,10 +2349,9 @@ String _formatTime(String? dateTime) {
                                 ),
                               ),
                               RefreshIndicator(
-                                onRefresh: ()async{
-
-    await _checkPing(); 
-                                _fetchData();
+                                onRefresh: () async {
+                                  await _checkPing();
+                                  _fetchData();
                                 },
                                 child: SingleChildScrollView(
                                   physics:
@@ -2470,7 +2365,7 @@ String _formatTime(String? dateTime) {
                                         SizedBox(height: 20),
 
                                         Text(
-                                          'Name:${eventData['event']?['name']?? ''}',
+                                          'Name:${eventData['event']?['name'] ?? ''}',
                                         ),
                                         SizedBox(height: 20),
                                         Row(
@@ -2548,17 +2443,17 @@ String _formatTime(String? dateTime) {
                                         SizedBox(height: 20),
 
                                         Text(
-                                          'Event Type:${eventData['event']?['event_type']?? ''}',
+                                          'Event Type:${eventData['event']?['event_type'] ?? ''}',
                                         ),
                                         SizedBox(height: 20),
 
                                         Text(
-                                          'Subject:${eventData['event']?['subject']?? ''}',
+                                          'Subject:${eventData['event']?['subject'] ?? ''}',
                                         ),
                                         SizedBox(height: 20),
 
                                         Text(
-                                          'Owner:${eventData['event']?['owner']?? ''}',
+                                          'Owner:${eventData['event']?['owner'] ?? ''}',
                                         ),
                                       ],
                                     ),

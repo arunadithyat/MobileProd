@@ -11,7 +11,7 @@ import '../utils/api/event.dart';
 import '../utils/widget/event_list.dart';
 
 class EventsPage extends StatefulWidget {
-  const EventsPage({Key? key}) : super(key: key);
+  const EventsPage({super.key});
 
   @override
   _EventsPageState createState() => _EventsPageState();
@@ -47,7 +47,7 @@ class _EventsPageState extends State<EventsPage> {
       noInternet = true;
     }
 
-    if (connectivity is List && connectivity.contains(ConnectivityResult.none)) {
+    if (connectivity.contains(ConnectivityResult.none)) {
       noInternet = true;
     }
 

@@ -11,7 +11,9 @@ class CameraService {
     try {
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 80, // compress to reduce upload size
+        imageQuality: 55,
+        maxWidth: 1600,
+        maxHeight: 1600,
         preferredCameraDevice: CameraDevice.rear,
       );
       if (photo == null) return null;

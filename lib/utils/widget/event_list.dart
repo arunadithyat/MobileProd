@@ -11,7 +11,7 @@ class EventCard extends StatelessWidget {
   final String time;
 
   const EventCard({
-    Key? key,
+    super.key,
     required this.name,
     required this.initials,
     required this.title,
@@ -19,7 +19,7 @@ class EventCard extends StatelessWidget {
     required this.location,
     required this.date,
     required this.time,
-  }) : super(key: key);
+  });
 
 
 

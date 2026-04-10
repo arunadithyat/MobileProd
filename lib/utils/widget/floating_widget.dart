@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class FloatingDistanceWidget extends StatelessWidget {
   final double distance;
 
-  const FloatingDistanceWidget({Key? key, required this.distance}) : super(key: key);
+  const FloatingDistanceWidget({super.key, required this.distance});
 
   @override
   Widget build(BuildContext context) {
