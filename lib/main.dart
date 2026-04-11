@@ -32,12 +32,27 @@ class _MyappState extends State<Myapp> {
   @override
   void initState() {
     super.initState();
- _requestPermissions();
+    _requestPermissions();
   }
 
     Future<void> _requestPermissions() async {
     PermissionStatus microphoneStatus = await Permission.microphone.request();
     PermissionStatus phoneStatus = await Permission.phone.request();
+    
+    // Request location permissions
+    PermissionStatus locationWhenInUse = await Permission.location.request();
+    print("📍 Location (While Using App) permission: ${locationWhenInUse.name}");
+    
+    // Request background location separately - this triggers "Allow all the time" dialog
+    if (locationWhenInUse.isGranted) {
+      PermissionStatus backgroundLocation = 
+          await Permission.locationAlways.request();
+      print("📍 Background Location (Always) permission: ${backgroundLocation.name}");
+    }
+    
+    // Log permission status
+    print("📱 Microphone permission: ${microphoneStatus.name}");
+    print("📞 Phone permission: ${phoneStatus.name}");
   }
 
   void showCustomNotification(String message) {

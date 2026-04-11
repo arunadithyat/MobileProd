@@ -30,6 +30,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:homegenie/utils/widget/audio_recording_service.dart';
+import 'package:homegenie/utils/widget/live_location_service.dart';
+import 'package:homegenie/utils/widget/battery_optimization_helper.dart';
 
 class EventDetails extends StatefulWidget {
   final String eventid;
@@ -77,6 +79,46 @@ class _EventDetailsState extends State<EventDetails> {
     _checkPing();
     _listenToPhoneState();
     GeofenceManager.initialize();
+    _requestLocationPermission(); // Request permission early
+    _resumeLiveLocationIfCheckedIn();
+  }
+
+  /// Request location permission from user
+  Future<void> _requestLocationPermission() async {
+    try {
+      // First request foreground location
+      final status = await Permission.location.request();
+      
+      if (status.isDenied) {
+        print("❌ Location permission denied");
+      } else if (status.isGranted) {
+        print("✅ Foreground location permission granted");
+        
+        // Then request background location for persistent tracking
+        final backgroundStatus = await Permission.locationAlways.request();
+        
+        if (backgroundStatus.isGranted) {
+          print("✅ Background location permission granted - TRACKING WILL WORK EVEN WHEN APP CLOSED");
+        } else if (backgroundStatus.isDenied) {
+          print("⚠️ Background location denied - tracking may stop when app closes");
+        }
+      } else if (status.isPermanentlyDenied) {
+        print("⚠️ Location permission permanently denied - opening app settings");
+        openAppSettings();
+      }
+    } catch (e) {
+      print("Error requesting location permission: $e");
+    }
+  }
+
+  Future<void> _resumeLiveLocationIfCheckedIn() async {
+    prefs = await SharedPreferences.getInstance();
+    bool withEvent = prefs.getBool('with_event') ?? false;
+    if (withEvent) {
+      // Employee already checked in, resume location tracking
+      await LiveLocationService().startTracking();
+      print("📍 Resumed live location tracking for already checked-in employee");
+    }
   }
 
   Future<void> _startManualRecording() async {
@@ -846,6 +888,11 @@ class _EventDetailsState extends State<EventDetails> {
       if (response['message']['status'] == "success") {
         Warning.show(context, response['message']['message'], "Success");
         await prefs.setBool('with_event', true);
+        await LiveLocationService().startTracking();
+        
+        // Check and warn about battery optimization
+        await BatteryOptimizationHelper.showBatteryOptimizationDialog(context);
+        
         await _startGeofenceForEvent(lat, lng);
         _fetchData();
       } else if (response['message']['status'] == "error") {
@@ -921,6 +968,8 @@ class _EventDetailsState extends State<EventDetails> {
     );
     if (response['message'] != null) {
       if (response['message']['status'] == "success") {
+        await LiveLocationService().stopTracking();
+        await prefs.setBool('with_event', false);
         LocationTrackerService.startTracking(
           start: LatLng(position.latitude, position.longitude),
         );
